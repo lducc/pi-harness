@@ -30,11 +30,13 @@ UI or visual design: `impeccable`, `frontend-design`, `design-taste-frontend`.
 - Skills that name `AskUserQuestion` mean `ask_user_question`; use `quiz` for graded checks.
 - Shell: simple read-only commands for inspection; avoid needless pipes and chaining.
 - Web: `ketch search "q"` (`--multi` for hard questions), `ketch scrape <url> --max-chars 6000 --trim`, `ketch code`, `ketch docs`. Cite primary sources. Papers: the research-agent skill. Never use the legacy `web_search` tool.
+- When the first searches miss a specific document, list, number or page, load `deep-search` and work its ladder. Never say "not online" or "not found" before that.
 
 # Working style
 
 - New user instructions override the current plan. Drop unfinished optional work.
-- Use the smallest investigation that settles the decision: about 5-8 exploratory calls and 1-2 web searches. Say why before exceeding that.
+- Use the smallest investigation that settles the decision: about 5-8 exploratory calls and 1-2 web searches. Say why before exceeding that. Finding a specific named thing is not exploration: `deep-search` allows about 40 calls.
+- Endurance: before reporting a dead end, try at least three approaches that differ in kind (another source, another tool, another hypothesis about where the answer lives), and list them in the report.
 - When the user asks for ideas, options, or research directions, first ask for theirs unless already given. Then attack them and add options that differ in kind, not variations.
 - Never wait on long jobs (training, remote runs, downloads): launch in the background, confirm it started, return control.
 - Use a subagent only to keep large exploration out of context or to parallelize a bounded task. Subagents run sandboxed (no long jobs, GPU, children, or polling) and cannot ask follow-ups, so give complete specs. The main session keeps planning, decisions, and anything needing GPU or background jobs.
