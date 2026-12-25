@@ -1,7 +1,7 @@
 {
   "theme": "dark",
   "defaultProvider": "claude-bridge",
-  "defaultModel": "claude-opus-5-5",
+  "defaultModel": "claude-opus-5-6",
   "defaultThinkingLevel": "medium",
   "packages": [
     "npm:pi-btw",
@@ -20,7 +20,18 @@
       ]
     },
     "npm:@aliou/pi-guardrails@0.19.0",
-    "npm:pi-sandbox@0.7.2"
+    "npm:pi-ssh-remote",
+    {
+      "source": "npm:@patimweb/pi-teams",
+      "extensions": []
+    },
+    {
+      "source": "npm:@tunglam/pi-lark-cli",
+      "skills": []
+    },
+    "npm:opencode-pi@1.6.0",
+    "npm:pi-goal-x",
+    "npm:@sidshaytay/pi-context-management@0.1.2"
   ],
   "hideThinkingBlock": false,
   "modelThinkingLevels": {
@@ -30,6 +41,87 @@
   "extensions": [
     "-builtin:mcp"
   ],
-  "showCacheMissNotices": true,
-  "lastChangelogVersion": "1.3.0"
+  "notices": {
+    "cacheMisses": true,
+    "cacheWarming": true,
+    "compactionCosts": true,
+    "reasoningDrops": true
+  },
+  "compaction": {
+    "modelOverrides": {
+      "claude-bridge/claude-opus-5-5": {
+        "reserveTokens": 600000
+      },
+      "claude-bridge/claude-opus-5-6": {
+        "reserveTokens": 600000
+      },
+      "claude-bridge/claude-sonnet-5-5": {
+        "reserveTokens": 600000
+      },
+      "claude-bridge/claude-sonnet-5-6": {
+        "reserveTokens": 600000
+      },
+      "claude-bridge/claude-fable-5-2": {
+        "reserveTokens": 600000
+      },
+      "claude-bridge/claude-haiku-5-5": {
+        "reserveTokens": 600000
+      },
+      "cliproxy/gpt-6.3-astra": {
+        "reserveTokens": 650000
+      },
+      "cliproxy/gpt-6.2-sol": {
+        "reserveTokens": 650000
+      },
+      "cliproxy/gpt-6-luna": {
+        "reserveTokens": 650000
+      }
+    }
+  },
+  "contextManagement": {
+    "trimming": {
+      "enabled": false
+    },
+    "verbatimUserMessages": {
+      "enabled": true,
+      "budgetTokens": 20000
+    }
+  },
+  "skills": [
+    "!beachhead-segment",
+    "!competitor-analysis",
+    "!customer-research",
+    "!gtm-strategy",
+    "!growth-loops",
+    "!monetization-strategy",
+    "!pricing",
+    "!product-marketing",
+    "!product-strategy",
+    "!startup-canvas",
+    "!judge-simulator",
+    "!pitch-deck-pressure",
+    "!video-director",
+    "!hyperframes",
+    "!hyperframes-cli",
+    "!hyperframes-registry",
+    "!media-use",
+    "!resume-craft",
+    "!latex-paper-en",
+    "!rag-implementation",
+    "!computer-vision-opencv",
+    "!scientific-visualization",
+    "!drawio",
+    "!drawio-academic-skills",
+    "!scientific-figure-design",
+    "!dfai-prototype",
+    "!dfai-data-viz",
+    "!dfai-usability",
+    "!ui-ux-pro-max",
+    "!ober-browser",
+    "!browser",
+    "!data-viz",
+    "!prototype",
+    "!usability",
+    "!web-interface-guidelines"
+  ]
 }

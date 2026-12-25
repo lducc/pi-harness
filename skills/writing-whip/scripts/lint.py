@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
-"""Flag mechanical AI-writing tropes (rules: ../SKILL.md; catalog: references/tropes.md, from tropes.fyi).
+"""Finds AI writing habits that a pattern can catch. The rules are in ../SKILL.md, the full list is on tropes.fyi.
 
-Usage: lint.py FILE... | lint.py -   (stdin)
-Prints `file:line  trope  "snippet"` per hit and a summary. Skips fenced code and inline code.
-Only catches surface patterns; behaviours (premise stacking, fractal summaries, invented labels,
-rule of three) still need a read-through. Exit code is always 0.
+lint.py FILE...      a "-" reads stdin
+
+Code is skipped. Exits with 1 when something is found.
 """
-import re
-import sys
+import re, sys
+from pathlib import Path
 
 WORDS = {
     "magic adverb": r"\b(quietly|deeply|fundamentally|remarkably|arguably)\b",
@@ -48,7 +47,7 @@ COMPILED += [(n, re.compile(p)) for n, p in CHARS.items()]
 SMALL = {"a", "an", "the", "and", "or", "but", "for", "nor", "of", "on", "in", "to", "at", "by", "vs", "with", "from", "as", "is"}
 
 
-def title_case(heading: str) -> bool:
+def is_title_case(heading):
     words = re.findall(r"[A-Za-z][\w'-]*", heading)
     if len(words) < 3:
         return False
@@ -56,8 +55,9 @@ def title_case(heading: str) -> bool:
     return bool(major) and all(w[0].isupper() for w in major) and not all(w.isupper() for w in major)
 
 
-def lint(name: str, text: str) -> int:
-    hits, in_fence, words, dashes = 0, False, 0, 0
+def lint(name, text):
+    hits = words = dashes = 0
+    in_fence = False
     for no, raw in enumerate(text.splitlines(), 1):
         if raw.lstrip().startswith(("```", "~~~")):
             in_fence = not in_fence
@@ -69,7 +69,7 @@ def lint(name: str, text: str) -> int:
         dashes += line.count("\u2014") + len(re.findall(r"\s--\s", line))
         found = [(n, m.group(0)) for n, rx in COMPILED for m in rx.finditer(line)]
         heading = re.match(r"^#{1,6}\s+(.*)", line)
-        if heading and title_case(heading.group(1)):
+        if heading and is_title_case(heading.group(1)):
             found.append(("title-case heading", heading.group(1)))
         for trope, snippet in found:
             hits += 1
@@ -80,26 +80,13 @@ def lint(name: str, text: str) -> int:
     return hits
 
 
-def read_text(path: str) -> str | None:
-    """Return the file's text (or stdin for '-'), or None after printing why it can't be read."""
-    try:
-        if path == "-":
-            return sys.stdin.read()
-        with open(path, encoding="utf-8", errors="replace") as handle:
-            return handle.read()
-    except OSError as error:
-        print(f"{path}: cannot read ({error.strerror})")
-        return None
-
-
-def main() -> None:
+def main():
     total = 0
     for path in sys.argv[1:] or ["-"]:
-        text = read_text(path)
-        if text is not None:
-            total += lint("stdin" if path == "-" else path, text)
-    print(f"{total} mechanical trope hit(s). Behaviours need a read-through (see SKILL.md).")
+        text = sys.stdin.read() if path == "-" else Path(path).read_text(errors="replace")
+        total += lint(path, text)
+    print(f"{total} hits. The habits a pattern cannot catch need a read-through, see SKILL.md.")
+    sys.exit(total > 0)
 
 
-if __name__ == "__main__":
-    main()
+main()

@@ -4,7 +4,7 @@
   "applyBuiltinDefaults": true,
   "features": {
     "policies": true,
-    "permissionGate": true,
+    "permissionGate": false,
     "pathAccess": false
   },
   "policies": {

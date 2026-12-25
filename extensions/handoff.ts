@@ -1,3 +1,4 @@
+// One of pi's own examples, unchanged. MIT License, Copyright (c) 2026 Earendil Inc.
 /**
  * Handoff extension - transfer context to a new focused session
  *

@@ -89,6 +89,6 @@ For any deliverable longer than a few sentences, save the draft to a file (or pi
 python3 SKILL_DIR/scripts/lint.py draft.md      # or: ... | python3 SKILL_DIR/scripts/lint.py -
 ```
 
-Fix each hit by rewriting the sentence, not by swapping in a synonym. A hit can be literal and correct ("loss landscape", "robust statistics", "framework" as a product name); keep those. The lint cannot see the behaviours (tie-backs, premise stacking, fractal summaries, rule of three, invented labels), so reread for those yourself. When a trope is unclear, read only its section of the catalog: `rg -n -A12 '^## <Trope name>' SKILL_DIR/references/tropes.md`. Do not mention the check in the deliverable.
+Fix each hit by rewriting the sentence, not by swapping in a synonym. A hit can be literal and correct ("loss landscape", "robust statistics", "framework" as a product name); keep those. The lint cannot see the behaviours (tie-backs, premise stacking, fractal summaries, rule of three, invented labels), so reread for those yourself. When a trope is unclear, look it up at https://tropes.fyi/tropes-md. Do not mention the check in the deliverable.
 
-Sources: The Writing Whip v0.1.0 (https://gist.github.com/ossa-ma/dae6f9571534f3fbd1266a384be00e11) and the catalog at https://tropes.fyi, both by Ossama Chaib. Local changes: the verify and progress-note exceptions above, and the lint.
+Adapted from [The Writing Whip](https://gist.github.com/ossa-ma/dae6f9571534f3fbd1266a384be00e11) v0.1.0 by [ossama.is](https://ossama.is), [tropes.fyi](https://tropes.fyi), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed here: the exceptions for progress notes and for checking your own work, the rule on negation-first framing, and the lint.

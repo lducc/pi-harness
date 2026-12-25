@@ -1,72 +1,67 @@
-"""Query search engines that keep working when API search runs dry.
+"""Search engines that still answer when the API searches run dry.
 
-Usage: python3 engines.py "query" [--engine bing|ddg|gnews|all] [--lang vi]
-Prints one result per line: engine | title | url | date
-Supports operators the engine supports: site:, filetype:, "exact phrase".
+python3 engines.py "query" [--engine bing|ddg|gnews] [--lang vi]
+
+Prints one result per line: engine | title | url | date. site:, filetype: and "exact phrase" work where the engine knows them.
 """
-import argparse
-import html
-import re
-import sys
-import urllib.parse
-import urllib.request
+import argparse, html, re, sys
+from urllib.parse import parse_qs, quote, urlparse
+from urllib.request import Request, urlopen
 
-UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
+BROWSER = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
 
 
 def get(url):
-    req = urllib.request.Request(url, headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=20) as r:
-        return r.read().decode("utf-8", "ignore")
+    with urlopen(Request(url, headers={"User-Agent": BROWSER}), timeout=20) as page:
+        return page.read().decode("utf-8", "ignore")
 
 
-def tag(item, name):
-    m = re.search(rf"<{name}[^>]*>(.*?)</{name}>", item, re.S)
-    return html.unescape(m.group(1)).strip() if m else ""
+def rss(url):
+    def field(item, name):
+        found = re.search(rf"<{name}[^>]*>(.*?)</{name}>", item, re.S)
+        return html.unescape(found.group(1)).strip() if found else ""
+
+    items = re.findall(r"<item>(.*?)</item>", get(url), re.S)
+    return [(field(item, "title"), field(item, "link"), field(item, "pubDate")) for item in items]
 
 
-def rss(engine, url):
-    for item in re.findall(r"<item>(.*?)</item>", get(url), re.S):
-        yield engine, tag(item, "title"), tag(item, "link"), tag(item, "pubDate")
+def bing(query, lang):
+    return rss(f"https://www.bing.com/search?format=rss&count=30&q={quote(query)}&setlang={lang}")
 
 
-def bing(q, lang):
-    yield from rss("bing", f"https://www.bing.com/search?format=rss&count=30&q={urllib.parse.quote(q)}&setlang={lang}")
-
-
-def gnews(q, lang):
+def gnews(query, lang):
     region = "VN" if lang == "vi" else "US"
-    yield from rss("gnews", f"https://news.google.com/rss/search?q={urllib.parse.quote(q)}&hl={lang}&gl={region}&ceid={region}:{lang}")
+    return rss(f"https://news.google.com/rss/search?q={quote(query)}&hl={lang}&gl={region}&ceid={region}:{lang}")
 
 
-def ddg(q, lang):
-    page = get(f"https://html.duckduckgo.com/html/?q={urllib.parse.quote(q)}")
-    for href, title in re.findall(r'class="result__a" href="([^"]+)"[^>]*>(.*?)</a>', page, re.S):
-        target = urllib.parse.parse_qs(urllib.parse.urlparse(href).query).get("uddg", [href])[0]
-        yield "ddg", html.unescape(re.sub(r"<[^>]+>", "", title)), target, ""
+def ddg(query, _lang):
+    page = get(f"https://html.duckduckgo.com/html/?q={quote(query)}")
+    rows = []
+    for link, title in re.findall(r'class="result__a" href="([^"]+)"[^>]*>(.*?)</a>', page, re.S):
+        target = parse_qs(urlparse(link).query).get("uddg", [link])[0]
+        rows.append((html.unescape(re.sub(r"<[^>]+>", "", title)), target, ""))
+    return rows
 
 
 ENGINES = {"bing": bing, "ddg": ddg, "gnews": gnews}
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("query")
-    ap.add_argument("--engine", default="all", choices=[*ENGINES, "all"])
-    ap.add_argument("--lang", default="en")
-    args = ap.parse_args()
-    names = ENGINES if args.engine == "all" else [args.engine]
-    for name in names:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("query")
+    parser.add_argument("--engine", choices=ENGINES)
+    parser.add_argument("--lang", default="en")
+    args = parser.parse_args()
+    for name in [args.engine] if args.engine else ENGINES:
         try:
-            rows = list(ENGINES[name](args.query, args.lang))
-        except Exception as e:  # one blocked engine should not stop the others
+            rows = ENGINES[name](args.query, args.lang)
+        except OSError as e:  # one blocked engine should not stop the others
             print(f"{name} | FAILED: {e}", file=sys.stderr)
             continue
         if not rows:
-            print(f"{name} | no results (blocked or rate-limited?)", file=sys.stderr)
+            print(f"{name} | no results, maybe blocked or limited", file=sys.stderr)
         for row in rows:
-            print(" | ".join(row))
+            print(name, *row, sep=" | ")
 
 
-if __name__ == "__main__":
-    main()
+main()

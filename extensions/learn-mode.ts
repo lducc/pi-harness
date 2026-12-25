@@ -1,5 +1,4 @@
-// /learn adds a prompt section (never replaces the prompt); /ship turns it off.
-
+// /learn adds a section to the system prompt, /ship takes it out again.
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 const LEARN_PROMPT = `Learn mode is on: the user wants to learn from this task, not only finish it. The user does the thinking steps; you do the typing.

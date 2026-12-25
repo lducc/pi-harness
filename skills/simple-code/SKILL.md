@@ -11,7 +11,8 @@ The test for every line: would a person who understands this problem have bother
 
 - Solve the case in front of you. No options, flags, config, plugins, or abstractions for needs nobody stated. Abstract only on the third real repetition.
 - Aim for the 20% of code that covers 80% of the value. Name the cases you skipped in one line to the user instead of coding them.
-- Plain functions and plain data (dicts, lists, tuples, a dataclass when it earns it). A class only when state and behaviour truly belong together.
+- Scripts: plain functions and plain data (dicts, lists, tuples, a dataclass when it earns it).
+- A codebase with layers (loader, agent, answer): one small class per layer that owns its state, so each layer reads top to bottom and can be swapped. Subclass only where variants really differ (one per file format, one per agent variant), and keep subclasses to a few overridden methods. No abstract bases, registries, factories or config objects for a single implementation.
 - Standard library first. Add a dependency only when it removes a lot of code.
 - Imports: only what is used, at the top, no `from __future__ import ...`, no `typing` gymnastics. Type hints on function signatures are fine; skip them where they add noise.
 - Let errors raise. No try/except unless there is a real recovery (retry, fallback, a clear user-facing message at the program's edge). Never catch just to log and re-raise, never bare `except`.
