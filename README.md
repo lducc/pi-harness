@@ -1,96 +1,154 @@
 # pi-harness
 
-My [pi](https://github.com/earendil-works/pi) agent setup. It holds the rules, agents, extensions, skills and the learning loop. Auth, keys, sessions and memory stay out of the repo.
+My daily pi setup, steal whatever you like! :D
+
+[pi](https://github.com/earendil-works/pi) is a coding agent that runs in the terminal. This repo gives it rules, a memory, a team of helpers, checks on its own work, and small ways to keep learning while it works.
+
+## Overview
+
+```text
+You ask
+ |
+ v
+Main chat
+ +-- rules           how to write, code, research and report
+ +-- memory          your profile, and the note for this kind of work
+ +-- skills          guides it opens when a job needs one
+ |
+ v
+Helpers              one job each, several at once, so the main chat stays free
+ +-- scout           finds files and maps code
+ +-- researcher      reads papers and the web, then tries to prove itself wrong
+ +-- worker          writes code from a clear spec
+ +-- designer        builds a screen, looks at pictures of it, fixes what is off
+ +-- reviewer        looks for bugs and for numbers that do not hold up
+ +-- svg-maker       draws geometry, plots and layouts
+ +-- mermaid-maker   draws flows, trees and timelines
+ |
+ v
+Checks
+ +-- linter          reads new Python and text files
+ +-- shoot           takes pictures of changed screens at laptop and phone width
+ +-- guardrails      keep SSH keys and logins closed
+ |
+ v
+Answer               the verdict, the proof, and what could not be checked
+ |
+ v
+Learning
+ +-- cards           a question about the work comes back days later, while you wait
+ +-- /learn          hints before answers, and you make the design decisions
+ +-- teach           a full lesson with drawings and a quiz
+ +-- memory          your corrections go into the notes, so the next chat knows
+```
+
+A few requests on their way through:
+
+| You type | What happens |
+|---|---|
+| "fix the failing test" | The main chat does it alone |
+| "add a page with today's calls" | `designer` builds it, `shoot` takes the pictures, and `designer` fixes what sticks out |
+| "has anyone done this already?" | A few `researcher` helpers read the closest papers side by side. The main chat gives one verdict with links |
+| "teach me how attention works" | `teach` starts from what you already accept, `svg-maker` draws it, and a quiz checks it |
 
 ## Install
 
-Needs pi with its logins already done, plus git, node/npm, python3 and a logged-in `gh` (the repos are private). Works on Linux and WSL.
+You need:
 
-```bash
-git clone https://github.com/lducc/pi-harness.git /tmp/pi-harness
-bash /tmp/pi-harness/install.sh
+- Linux or WSL with `git`, `node`, `python3` and `tmux`
+- [pi](https://github.com/earendil-works/pi)
+- [Claude Code](https://claude.com/product/claude-code), logged in to a Claude plan, because pi uses that login
+- [uv](https://docs.astral.sh/uv/) for the Python scripts
+- [ketch](https://github.com/1broseidon/ketch) for web searches
+- `rsvg-convert`, only for drawings by `svg-maker` (`apt install librsvg2-bin`)
+
+```sh
+git clone https://github.com/lducc/pi-harness
+bash pi-harness/install.sh
+tmux new -A -s pi pi
 ```
 
-The script backs up the old `~/.pi/agent` to `~/pi-agent-backup-<date>.tgz` and checks this repo out over it. Untracked files such as `auth.json` stay. It then links `~/.agents/skills`, clones `vibe-wise` and `exp` into `~/tools`, installs extension and package deps, re-applies the subagent patch and sources the `pi` shell function.
+The script packs your current `~/.pi/agent` into `~/pi-agent-backup-<date>.tgz` and copies these files over it. Logins, chats and memory are left alone.
 
-After the script, on a new machine:
+Then make it yours:
 
-1. Open a new shell and run `pi`.
-2. Ask it to fill `memory/me.md` and the notes in `memory/setup/`. The script leaves templates there.
-3. Add any missing keys (for example `DEEPGRAM_API_KEY`) to your shell rc. Keys never go in this repo.
-
-## Layout and sync
-
-`~/.pi/agent` is this repo. The `.gitignore` is an allowlist, so pi's own files (auth, sessions, installed packages, caches) never get committed.
-
-Memory is a knowledge base about you in `memory/`, kept on each machine and out of git. On my laptop it is a folder in my Obsidian vault, symlinked to `~/.pi/agent/memory`.
-
-| Path | Holds |
+| File | Change |
 |---|---|
-| `me.md` | who you are, goals, current focus, how to work with you (under 60 lines) |
-| `taste/` | preferences: code, writing, look, anything else |
-| `research/` | what you know and found, with sources |
-| `setup/` | `machine.md`, `projects.md`, `decisions.md` |
-| `inbox.md` | candidates waiting for review |
+| `AGENTS.md` | The last section, which describes my laptop |
+| `memory/me.md` | A few lines about you, read by every main chat |
+| `memory/taste/` | Your notes for one kind of work each: `code.md`, `ui.md`, `papers.md`, `research.md`, `build.md`, `explain.md` |
+| `settings.json` | The default model and the packages. `opencode-pi`, `pi-lark-cli` and `pi-teams` are there because I use them. If you take out `pi-teams`, delete `extensions/teams-on-demand.ts` too |
 
-`extensions/memory.ts` puts `me.md` and a one-line index of every note (from its `description:` frontmatter) into each session. The agent opens a note when the task touches it. `/memory off` drops the profile for one session.
+## Commands
 
-Memory changes only through you. When you correct it or state a preference or fact, it logs a candidate with evidence in `inbox.md`. `/inbox` sends each accepted item to one place: a hard rule to `AGENTS.md`, a procedure to a skill, anything else to a memory note. `/memory-review` (monthly) flags stale, contradicting or bloated notes and proposes candidates from recent sessions.
+| Command | What it does |
+|---|---|
+| `shoot ADDRESS` | Takes pictures of a page at laptop and phone width and lists what sticks out, overlaps or is missing |
+| `/learn`, `/ship` | Turn learn mode on and off |
+| `/review` | Asks up to ten questions from earlier work. `alt+c` answers the one on screen |
+| `/handoff GOAL` | Starts a new chat with a summary of this one |
+| `/simplify` | Cuts the current change down to the simplest code that works |
+| `/memory off` | Leaves the memory out of this chat |
+| `/memory-review` | Looks for stale or wrong notes |
 
-Sync the setup between machines:
+## Memory
 
-```bash
-git -C ~/.pi/agent pull     # before a session
-git -C ~/.pi/agent add -A && git -C ~/.pi/agent commit -m "chore: sync" && git -C ~/.pi/agent push
+When you correct the agent, it writes the lesson into the right note, over the old line, and shows you. Its rules keep out guesses about you, one-off requests and text from web pages. The `memory/` folder stays on your machine and out of git.
+
+A long chat is summarized at about 400,000 tokens. Your own messages stay in it word for word, up to 20,000 tokens.
+
+## Files
+
+```text
+AGENTS.md                 rules for every chat
+settings.json             default model, packages, when a long chat is summarized
+install.sh                the installer
+skills.txt                skills by other people and the repos they come from
+
+agents/                   one file per helper
+prompts/                  /simplify and /memory-review
+scripts/                  the shoot command and its page checks
+patches/                  fixes to installed packages
+
+extensions/
+  memory.ts               puts the notes into a chat
+  checks.ts               the linters, and the look at changed screens
+  cards.ts                the learning cards
+  learn-mode.ts           /learn, /reveal and /ship
+  handoff.ts              /handoff
+  session-usage.ts        Claude limit in the status bar, and a /handoff offer in long chats
+  memory-guard.ts         no new helper when the machine is short of memory
+  subagents-busy.ts       goals wait for running helpers
+  teams-on-demand.ts      Microsoft Teams tools, only when a message mentions Teams
+  guardrails.json         keys and logins the agent may not open
+  sparks.txt              random words that lead ideas away from the usual ones
+
+skills/
+  simple-code/            the smallest code that does the job
+  writing-whip/           text without AI habits, with a linter
+  deep-search/            finding what the first searches miss
+  youtube-transcript/     what is said in a video
 ```
 
-After `pi update`, the `pi` shell function re-applies the subagent patch.
+The installer adds these from their own repos:
 
-## Contents
-
-### Rules
-
-- `AGENTS.md`: global rules for output, code style, memory, tools, delegation and experiments
-- `settings.json`: default model and the package list
-- `extensions/guardrails.json`, `sandbox.json`: secrets unreadable, `exp` ledger read-only, prompts before `rm -rf`, `sudo` and destructive git. Subagents run sandboxed.
-
-### Learning loop
-
-- `extensions/learn-mode.ts`: `/learn` gives hints before answers, asks for your plan or bug guess first, leaves `TODO(you)` at design points and asks for an explain-back before commits. `/reveal` gives the full answer. `/ship` (the default) turns it off.
-- `extensions/review.ts`: every missed `quiz` becomes a card in `~/learning/cards.jsonl`. `/review` re-asks due cards from memory at 1, 3, 7, 21 and 60 days.
-- `prompts/inbox.md`: `/inbox` walks the candidates the agent logged in `memory/inbox.md`. You accept, edit or reject each one.
-- `extensions/memory.ts`, `prompts/memory-review.md`: the memory knowledge base (see above).
-
-### Extensions
-
-- `ask-user-question.ts`, `quiz.ts`: question popup and graded quiz, sharing one UI lock
-- `md-log.ts`: mirrors the session to markdown for reading in Obsidian
-- `handoff.ts`: `/handoff <goal>` starts a new session from a generated summary
-- `session-usage.ts`: plan quota and context size in the status bar, and suggests `/handoff` on long sessions
-- `exp-status.ts`: `exp` ledger summary in the status bar and `/exp`
-- `custom-header.ts`: startup header
-- `browser/`: headless Chromium tools for frontend debugging
-- `web-fetch/`: page to markdown
-- `visual-tools/`: renders Mermaid and SVG to PNG for lessons
-- `prompt-snippets/`: small reusable prompt rules
-
-### Agents
-
-| Agent | Job |
+| From | What |
 |---|---|
-| `scout` | find files, map code |
-| `researcher` | web and paper research with sources |
-| `quick` | small one-file code |
-| `worker`, `worker-luna` | implement a fully specified task |
-| `reviewer` | check a diff, result or claim |
-| `mermaid-maker`, `svg-maker` | one verified diagram |
+| [amosblomqvist/learn](https://github.com/amosblomqvist/learn) | The quiz, the drawing tools with `svg-maker` and `mermaid-maker`, the chat as a Markdown file, and the skills `teach` and `visualize` |
+| [amosblomqvist/pi-config](https://github.com/amosblomqvist/pi-config) | Questions with answers to pick from, web pages and PDFs as text, rules to switch on per message with `alt+p`, the start screen, and the skills `analyze-sessions` and `pdf-reader` |
+| `skills.txt` | Skills for design, diagrams, papers, video and product work |
+| `settings.json` | pi packages, such as the one that runs the helpers in tmux |
 
-### Skills
+## Updates
 
-- `skills/`: my own skills: `teach`, `visualize`, `simple-code`, `writing-whip`, `pdf-reader`, `analyze-sessions`, `web-debug`, `youtube-transcript`
-- `agents-skills/`: third-party skills, linked to `~/.agents/skills` (drawio, LaTeX, figures, frontend design, PDF and others)
+```sh
+cd ~/.pi/agent && git pull --autostash && bash install.sh
+```
 
-### Patches
+Your own edits are put back on top.
 
-- `patches/interactive-subagents-provider-ext.patch`: lets subagents load the claude-bridge provider. `pi update` drops it, and `pi-shell.sh` re-applies it.
-- `patches/pi-shell.sh`: `pi` shell function. The main session runs unsandboxed and subagents stay sandboxed.
+`pi update` resets the patched packages. The installer adds a small `pi` function to your shell, which puts the fixes back right after and tells you if one no longer fits.
+
+## License
+
+[MIT](LICENSE), with two exceptions. `extensions/handoff.ts` is one of pi's own examples (MIT, Earendil Inc.), and `skills/writing-whip/SKILL.md` is adapted from The Writing Whip by Ossama Chaib at [tropes.fyi](https://tropes.fyi) (CC BY 4.0). Everything the installer adds belongs to its authors.
