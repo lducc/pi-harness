@@ -1,0 +1,25 @@
+# Skills by other people. install.sh gets them from their own repos.
+# source                                  skills
+Leonxlnx/taste-skill                      design-taste-frontend
+anthropics/skills                         frontend-design pdf
+ayghri/i-have-adhd                        i-have-adhd
+blader/humanizer                          humanizer
+jakubkrehel/make-interfaces-feel-better   make-interfaces-feel-better
+LeoStehlik/no-slop-ui                     no-slop-ui
+nextlevelbuilder/ui-ux-pro-max-skill      ui-ux-pro-max
+pbakaus/impeccable                        impeccable
+ryanthedev/design-for-ai                  data-viz prototype usability
+ryanthedev/oberskills                     browser
+vercel-labs/agent-skills                  web-design-guidelines
+ai-evals-course/evals-skills              error-discovery
+fcakyon/labrat                            compare debug
+heygen-com/hyperframes                    hyperframes hyperframes-cli hyperframes-registry media-use
+bahayonghang/academic-writing-skills      latex-paper-en
+bahayonghang/drawio-skills                drawio drawio-academic-skills
+K-Dense-AI/scientific-agent-skills        scientific-visualization
+qhy991/Scientific-Figure-Design           scientific-figure-design
+mindrally/skills                          computer-vision-opencv
+wshobson/agents                           rag-implementation
+asrayg/hackathon-agent-skills             judge-simulator pitch-deck-pressure video-director
+coreyhaines31/marketingskills             customer-research pricing product-marketing
+phuryn/pm-skills                          beachhead-segment competitor-analysis growth-loops gtm-strategy monetization-strategy product-strategy startup-canvas

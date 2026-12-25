@@ -1,0 +1,337 @@
+diff --git a/pi-extension/subagents/index.ts b/pi-extension/subagents/index.ts
+index 7e20a0f..b22ae19 100644
+--- a/pi-extension/subagents/index.ts
++++ b/pi-extension/subagents/index.ts
+@@ -21,6 +21,7 @@ import {
+   sendCommand,
+   sendLongCommand,
+   pollForExit,
++  surfaceAlive,
+   closeSurface,
+   shellEscape,
+   readScreen,
+@@ -631,6 +632,19 @@ interface RunningSubagent {
+ /** All currently running subagents, keyed by id. */
+ const runningSubagents = new Map<string, RunningSubagent>();
+ 
++/** The same list on disk, so a reload or restart of the parent can pick its subagents up again. */
++let runningFile: string | undefined;
++let quitting = false;
++
++function saveRunning(): void {
++  if (!runningFile) return;
++  const rows = [...runningSubagents.values()].map(
++    ({ abortController, statusState, activity, activityRead, ...row }) => row,
++  );
++  mkdirSync(dirname(runningFile), { recursive: true });
++  writeFileSync(runningFile, JSON.stringify(rows));
++}
++
+ // When this extension is loaded inside a subagent that itself spawns children
+ // (e.g. a worker delegating to scout/researcher), `subagent-done.ts` runs in the
+ // same process and needs to know whether this session still has children in
+@@ -869,12 +883,41 @@ function applySandboxToParts(
+       const extPath = getToolExtensionPath(tool);
+       if (extPath && existsSync(extPath)) extPaths.add(extPath);
+     }
++    // The model's provider may itself come from an extension (e.g. claude-bridge);
++    // without it `--no-extensions` leaves the child with an unknown model.
++    const providerExt = getProviderExtensionPath(loadout.model);
++    if (providerExt) extPaths.add(providerExt);
++    // These must survive `--no-extensions`, or restricted children run unguarded and
++    // lose the wording of their task when they compact.
++    for (const ext of getAlwaysOnExtensionPaths()) extPaths.add(ext);
+     for (const extPath of extPaths) {
+       parts.push("-e", shellEscape(extPath));
+     }
+   }
+ }
+ 
++/** Map an extension-registered model provider (`provider/model`) to its package dir. */
++function getProviderExtensionPath(model: string | null | undefined): string | undefined {
++  const provider = model?.split("/")[0];
++  const map: Record<string, string> = {
++    "claude-bridge": join(getAgentConfigDir(), "npm", "node_modules", "pi-claude-bridge"),
++  };
++  const path = provider ? map[provider] : undefined;
++  return path && existsSync(path) ? path : undefined;
++}
++
++/** Installed extensions that every sandboxed child must load. */
++function getAlwaysOnExtensionPaths(): string[] {
++  const npmDir = join(getAgentConfigDir(), "npm", "node_modules");
++  return [
++    join(npmDir, "@aliou", "pi-guardrails"),
++    join(npmDir, "pi-sandbox"),
++    join(npmDir, "@sidshaytay", "pi-context-management"),
++    join(getAgentConfigDir(), "extensions", "memory.ts"),
++    join(getAgentConfigDir(), "extensions", "checks.ts"),
++  ].filter((path) => existsSync(path));
++}
++
+ function buildPiPromptArgs(params: {
+   effectiveSkills?: string;
+   taskDelivery: "direct" | "artifact";
+@@ -1530,6 +1573,7 @@ async function watchSubagent(
+   try {
+     const result = await pollForExit(surface, AbortSignal.any([signal, getModuleAbortSignal()]), {
+       interval: 1000,
++      since: startTime,
+       sessionFile,
+       sentinelFile: running.sentinelFile,
+       onTick() {
+@@ -1540,6 +1584,11 @@ async function watchSubagent(
+ 
+     const elapsed = Math.floor((Date.now() - startTime) / 1000);
+ 
++    if (result.reason === "gone" && running.activityFile) {
++      const read = readSubagentActivityFile(running.activityFile, running.id);
++      if (read.ok && read.activity.latestEvent === "agent_end") result.exitCode = 0;
++    }
++
+     if (running.cli === "claude") {
+       // Claude Code result extraction
+       let summary = "";
+@@ -1595,11 +1644,16 @@ async function watchSubagent(
+           : "Sub-agent exited without output";
+     }
+ 
++    if (result.reason === "gone" && result.exitCode !== 0) {
++      summary = `Its pane closed before it finished. The last thing it said:\n\n${summary}`;
++    }
++
+     const stats = existsSync(sessionFile) ? summarizeSessionStats(sessionFile) : null;
+     const subagentSessionId = existsSync(sessionFile) ? getSessionId(sessionFile) : null;
+ 
+-    closeSurface(surface);
++    if (result.reason !== "gone") closeSurface(surface);
+     runningSubagents.delete(running.id);
++    saveRunning();
+ 
+     return {
+       name,
+@@ -1613,10 +1667,16 @@ async function watchSubagent(
+       ...(stats ? { stats } : {}),
+     };
+   } catch (err: any) {
+-    try {
+-      closeSurface(surface);
+-    } catch {}
++    // The parent is reloading or closing: leave the subagent running unless pi itself quits.
++    const parentLeaving = getModuleAbortSignal().aborted;
++    if (!parentLeaving || quitting) {
++      try {
++        closeSurface(surface);
++      } catch {}
++    }
++    if (parentLeaving) return new Promise(() => {});
+     runningSubagents.delete(running.id);
++    saveRunning();
+ 
+     if (signal.aborted) {
+       return {
+@@ -1640,6 +1700,55 @@ async function watchSubagent(
+   }
+ }
+ 
++/** Stands in for the pane of a subagent that was already gone when its parent came back. */
++const CLOSED = "closed";
++
++/** Watch a subagent in the background and hand its result to the parent session. */
++function trackSubagent(pi: ExtensionAPI, running: RunningSubagent): void {
++  running.abortController = new AbortController();
++  startWidgetRefresh();
++  startStatusRefresh(pi);
++  watchSubagent(running, running.abortController.signal)
++    .then((result) => {
++      updateWidget(); // reflect removal from Map immediately
++
++      const presentation = resolveResultPresentation(result, running.name);
++
++      pi.sendMessage(
++        {
++          customType: "subagent_result",
++          content: presentation,
++          display: true,
++          details: {
++            name: running.name,
++            task: running.task,
++            agent: running.agent,
++            exitCode: result.exitCode,
++            elapsed: result.elapsed,
++            sessionFile: result.sessionFile,
++            ...(result.sessionId ? { sessionId: result.sessionId } : {}),
++            ...(result.errorMessage ? { errorMessage: result.errorMessage } : {}),
++            ...(result.claudeSessionId ? { claudeSessionId: result.claudeSessionId } : {}),
++            ...(result.stats ? { stats: result.stats } : {}),
++          },
++        },
++        { triggerTurn: running.surface !== CLOSED, deliverAs: "steer" },
++      );
++    })
++    .catch((err) => {
++      updateWidget();
++      pi.sendMessage(
++        {
++          customType: "subagent_result",
++          content: `Sub-agent "${running.name}" error: ${err?.message ?? String(err)}`,
++          display: true,
++          details: { name: running.name, task: running.task, error: err?.message },
++        },
++        { triggerTurn: running.surface !== CLOSED, deliverAs: "steer" },
++      );
++    });
++}
++
+ export default function subagentsExtension(pi: ExtensionAPI) {
+   latestPi = pi;
+   // Capture the UI context for widget updates
+@@ -1653,10 +1762,26 @@ export default function subagentsExtension(pi: ExtensionAPI) {
+     if (!prevAbort || prevAbort.signal.aborted) {
+       (globalThis as any)[POLL_ABORT_KEY] = new AbortController();
+     }
++
++    runningFile = ctx.sessionManager.getSessionFile()
++      ? join(getArtifactDir(ctx.sessionManager.getSessionDir(), ctx.sessionManager.getSessionId()), "running-subagents.json")
++      : undefined;
++    if (!runningFile || !existsSync(runningFile)) return;
++    for (const row of JSON.parse(readFileSync(runningFile, "utf8"))) {
++      if (runningSubagents.has(row.id)) continue;
++      const running: RunningSubagent = {
++        ...row,
++        surface: surfaceAlive(row.surface, row.startTime) ? row.surface : CLOSED,
++        statusState: createStatusState({ source: row.cli ?? "pi", startTimeMs: row.startTime }),
++      };
++      runningSubagents.set(running.id, running);
++      trackSubagent(pi, running);
++    }
+   });
+ 
+   // Clean up on session shutdown
+-  pi.on("session_shutdown", (_event, _ctx) => {
++  pi.on("session_shutdown", (event: any, _ctx) => {
++    quitting = event.reason === "quit";
+     if (widgetInterval) {
+       clearInterval(widgetInterval);
+       widgetInterval = null;
+@@ -1669,9 +1794,6 @@ export default function subagentsExtension(pi: ExtensionAPI) {
+     }
+     const moduleAbort = (globalThis as any)[POLL_ABORT_KEY] as AbortController | undefined;
+     if (moduleAbort) moduleAbort.abort();
+-    for (const [_id, agent] of runningSubagents) {
+-      agent.abortController?.abort();
+-    }
+     runningSubagents.clear();
+   });
+ 
+@@ -1814,55 +1936,8 @@ export default function subagentsExtension(pi: ExtensionAPI) {
+           sessionId: getSessionId(running.sessionFile),
+         });
+ 
+-        // Create a separate AbortController for the watcher
+-        // (the tool's signal completes when we return)
+-        const watcherAbort = new AbortController();
+-        running.abortController = watcherAbort;
+-
+-        // Start widget refresh and status supervision when the first agent launches
+-        startWidgetRefresh();
+-        startStatusRefresh(pi);
+-
+-        // Fire-and-forget: start watching in background
+-        watchSubagent(running, watcherAbort.signal)
+-          .then((result) => {
+-            updateWidget(); // reflect removal from Map immediately
+-
+-            const presentation = resolveResultPresentation(result, running.name);
+-
+-            pi.sendMessage(
+-              {
+-                customType: "subagent_result",
+-                content: presentation,
+-                display: true,
+-                details: {
+-                  name: running.name,
+-                  task: running.task,
+-                  agent: running.agent,
+-                  exitCode: result.exitCode,
+-                  elapsed: result.elapsed,
+-                  sessionFile: result.sessionFile,
+-                  ...(result.sessionId ? { sessionId: result.sessionId } : {}),
+-                  ...(result.errorMessage ? { errorMessage: result.errorMessage } : {}),
+-                  ...(result.claudeSessionId ? { claudeSessionId: result.claudeSessionId } : {}),
+-                  ...(result.stats ? { stats: result.stats } : {}),
+-                },
+-              },
+-              { triggerTurn: true, deliverAs: "steer" },
+-            );
+-          })
+-          .catch((err) => {
+-            updateWidget();
+-            pi.sendMessage(
+-              {
+-                customType: "subagent_result",
+-                content: `Sub-agent "${running.name}" error: ${err?.message ?? String(err)}`,
+-                display: true,
+-                details: { name: running.name, task: running.task, error: err?.message },
+-              },
+-              { triggerTurn: true, deliverAs: "steer" },
+-            );
+-          });
++        saveRunning();
++        trackSubagent(pi, running);
+ 
+         // Return immediately
+         return {
+@@ -2251,6 +2326,7 @@ export default function subagentsExtension(pi: ExtensionAPI) {
+           }),
+         };
+         runningSubagents.set(id, running);
++        saveRunning();
+         startWidgetRefresh();
+         startStatusRefresh(pi);
+ 
+diff --git a/pi-extension/subagents/tmux.ts b/pi-extension/subagents/tmux.ts
+index c18e240..6653ca2 100644
+--- a/pi-extension/subagents/tmux.ts
++++ b/pi-extension/subagents/tmux.ts
+@@ -242,7 +242,7 @@ export function closeSurface(surface: string): void {
+ 
+ export interface PollResult {
+   /** How the subagent exited */
+-  reason: "done" | "sentinel" | "error";
++  reason: "done" | "sentinel" | "error" | "gone";
+   /** Shell exit code (from sentinel). 0 for file-based exits. */
+   exitCode: number;
+   /** Error message if reason is "error" (auto-retry exhausted, provider overload, etc.) */
+@@ -276,11 +276,23 @@ export const __pollForExitTest__ = { interpretExitSidecar };
+  * (written by the error path), falling back to the terminal sentinel for
+  * clean-completion and crash detection.
+  */
++/** False when the pane is closed, or tmux restarted since and its ids now mean other panes. */
++export function surfaceAlive(surface: string, since: number): boolean {
++  try {
++    const out = execFileSync("tmux", ["display-message", "-p", "-t", surface, "#{pane_id} #{start_time}"], { encoding: "utf8" });
++    const [id, serverStart] = out.trim().split(" ");
++    return id === surface && Number(serverStart) * 1000 <= since;
++  } catch {
++    return false;
++  }
++}
++
+ export async function pollForExit(
+   surface: string,
+   signal: AbortSignal,
+   options: {
+     interval: number;
++    since: number;
+     sessionFile?: string;
+     sentinelFile?: string;
+     onTick?: (elapsed: number) => void;
+@@ -333,6 +345,7 @@ export async function pollForExit(
+           }
+         } catch {}
+       }
++      if (!surfaceAlive(surface, options.since)) return { reason: "gone", exitCode: 1 };
+     }
+ 
+     const elapsed = Math.floor((Date.now() - start) / 1000);

@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
-# Re-apply local pi package patches after `pi update`. Safe to run repeatedly.
-G="$HOME/.pi/agent/git/github.com"
-P="$HOME/.pi/agent/patches"
-status=0
-apply() {
-  if git -C "$1" apply --reverse --check "$2" 2>/dev/null; then
-    echo "$(basename "$2"): already applied"
-  elif git -C "$1" apply "$2"; then
-    echo "$(basename "$2"): applied"
+# Puts my fixes back into the installed packages, because `pi update` resets them. Safe to run again.
+# Each patch is named after the package it belongs to.
+cd "$HOME/.pi/agent/patches" || exit
+failed=0
+for patch in *.patch; do
+  package=$(echo ../git/github.com/*/"${patch%.patch}")
+  if git -C "$package" apply --reverse --check "$PWD/$patch" 2>/dev/null; then
+    echo "$patch: already applied"
+  elif git -C "$package" apply "$PWD/$patch"; then
+    echo "$patch: applied"
   else
-    echo "$(basename "$2"): FAILED (upstream changed; re-make the patch)" >&2; status=1
+    echo "$patch: FAILED, the package has changed, so the patch has to be made again" >&2
+    failed=1
   fi
-}
-apply "$G/amosblomqvist/pi-interactive-subagents" "$P/interactive-subagents-provider-ext.patch"
-apply "$G/hinsencamp/pi-research-agent" "$P/research-agent-s2-key.patch"
-exit $status
+done
+./claude-1m-context.sh || failed=1
+exit $failed

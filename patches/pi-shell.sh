@@ -1,7 +1,5 @@
+# Sourced by the shell rc. pi update resets the patched packages, so put the fixes back right after.
 pi() {
-  case "${1:-}" in
-    update) command pi "$@" && ~/.pi/agent/patches/apply.sh; return ;;
-    install|remove|uninstall|list|config|auth|mcp) command pi "$@"; return ;;
-  esac
-  if [ -z "${PI_SUBAGENT_NAME:-}" ]; then command pi --no-sandbox "$@"; else command pi "$@"; fi
+  command pi "$@" || return
+  [ "${1:-}" != update ] || ~/.pi/agent/patches/apply.sh
 }

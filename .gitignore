@@ -1,20 +1,40 @@
-# Allowlist: only the portable harness. Auth, sessions, memory, caches and installs stay local.
+# Only what is listed here goes into git. Logins, chats, memory and installed packages stay local.
 /*
 !/.gitignore
 !/README.md
+!/LICENSE
 !/install.sh
 !/AGENTS.md
 !/settings.json
-!/sandbox.json
-!/vision.json
-!/claude-bridge.json
-!/mcp-adapter.json
+!/skills.txt
 !/agents/
-!/agents-skills/
 !/extensions/
-!/skills/
-!/prompts/
 !/patches/
+!/prompts/
+!/scripts/
+!/skills/
 node_modules/
-.venv/
 __pycache__/
+*.bak*
+
+# Copied from Amos Blomqvist's repos by install.sh
+/agents/mermaid-maker.md
+/agents/svg-maker.md
+/extensions/ask-user-question.ts
+/extensions/custom-header.ts
+/extensions/md-log.ts
+/extensions/prompt-snippets/
+/extensions/quiz.ts
+/extensions/visual-tools/
+/extensions/web-fetch/
+/skills/analyze-sessions/
+/skills/pdf-reader/
+/skills/teach/
+/skills/visualize/
+
+# Only on my laptop
+/extensions/exp-status.ts
+/extensions/herdr-agent-state.ts
+/skills/compare/
+/skills/debug/
+/skills/error-discovery/
